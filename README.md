@@ -1,170 +1,222 @@
-# Flowtriq for pfSense & OPNsense
+<h1 align="center">Flowtriq for pfSense & OPNsense</h1>
 
-Real-time DDoS detection for pfSense and OPNsense firewalls. Monitor your network for volumetric attacks, SYN floods, UDP amplification, and 7+ attack types with sub-minute detection.
+<h3 align="center">Real-time DDoS detection for your firewall.</h3>
 
-Works by exporting NetFlow from your firewall to [Flowtriq's agent](https://github.com/Flowtriq/ftagent), which analyzes traffic patterns and reports to the [Flowtriq dashboard](https://flowtriq.com).
+<p align="center">
+  <a href="#quick-start">Quick Start</a> &bull;
+  <a href="#pfsense-setup">pfSense</a> &bull;
+  <a href="#opnsense-setup">OPNsense</a> &bull;
+  <a href="#what-you-get">Features</a> &bull;
+  <a href="#troubleshooting">Troubleshooting</a> &bull;
+  <a href="https://discord.gg/SsTWMYuyGG">Discord</a>
+</p>
 
-## How it works
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License"></a>
+  <a href="https://flowtriq.com"><img src="https://img.shields.io/badge/flowtriq-dashboard-00d4aa?style=flat-square" alt="Dashboard"></a>
+  <a href="https://pypi.org/project/ftagent/"><img src="https://img.shields.io/pypi/v/ftagent?style=flat-square&label=ftagent&color=3776AB" alt="ftagent"></a>
+  <a href="https://discord.gg/SsTWMYuyGG"><img src="https://img.shields.io/badge/discord-join-5865F2?style=flat-square" alt="Discord"></a>
+</p>
 
-```
-pfSense / OPNsense                    Linux host (any VM, VPS, or bare metal)
-┌──────────────────┐                  ┌──────────────────────────────┐
-│                  │   NetFlow v9     │                              │
-│   WAN traffic    │ ───────────────> │   ftagent (flow collector)   │
-│                  │   UDP :2055      │                              │
-└──────────────────┘                  └──────────┬───────────────────┘
-                                                 │
-                                                 │ HTTPS
-                                                 v
-                                      ┌──────────────────────┐
-                                      │  Flowtriq Dashboard   │
-                                      │  flowtriq.com         │
-                                      └──────────────────────┘
-```
+---
 
-Your firewall exports NetFlow data to a Linux host running ftagent. ftagent analyzes the flows in real time, detects attacks, and reports to your Flowtriq dashboard where you get alerts, incident history, and automated mitigation.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Flowtriq/flowtriq-pfsense-opnsense/main/.github/architecture.svg" alt="Architecture" width="680">
+</p>
 
-## Quick start
+---
 
-### One-liner (run on your pfSense/OPNsense box)
+Monitor your pfSense or OPNsense network for volumetric attacks, SYN floods, UDP amplification, and 7+ DDoS attack types. Your firewall exports NetFlow to [ftagent](https://github.com/Flowtriq/ftagent), which analyzes traffic in real time and reports to the [Flowtriq dashboard](https://flowtriq.com).
+
+## Quick Start
+
+Run this on your pfSense or OPNsense box:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Flowtriq/flowtriq-pfsense-opnsense/main/setup.sh | sh
 ```
 
-The script auto-detects your platform and walks you through the setup.
+The script detects your platform, configures NetFlow export, and tells you exactly what to add to your ftagent config.
 
-### Manual setup
+## How It Works
 
-#### pfSense
+```
+  pfSense / OPNsense                     Linux host
+ ┌────────────────────┐                 ┌───────────────────────────┐
+ │                    │   NetFlow v9    │                           │
+ │    WAN traffic     │ ──────────────> │   ftagent flow collector  │
+ │                    │   UDP :2055     │                           │
+ └────────────────────┘                 └─────────────┬─────────────┘
+                                                      │ HTTPS
+                                                      v
+                                        ┌───────────────────────────┐
+                                        │    Flowtriq Dashboard     │
+                                        │    flowtriq.com           │
+                                        └───────────────────────────┘
+```
 
-1. **Install softflowd** on pfSense:
-   - Go to **System > Package Manager > Available Packages**
-   - Search for `softflowd` and install it
+Your firewall exports flow data. ftagent detects attacks. You get alerts, incident history, and automated mitigation in your dashboard.
 
-2. **Configure NetFlow export:**
-   - Go to **Services > softflowd**
-   - Interface: `WAN`
-   - Host: IP of your Linux host running ftagent
-   - Port: `2055`
-   - NetFlow version: `9`
-   - Enable and save
+## pfSense Setup
 
-3. **Configure ftagent** on your Linux host:
-   ```sh
-   # Install ftagent
-   pip install ftagent
+### 1. Install softflowd on pfSense
 
-   # Add flow collector config
-   sudo nano /etc/ftagent/config.json
-   ```
+Go to **System > Package Manager > Available Packages**, search for `softflowd`, and install it.
 
-   Add these fields to your config:
-   ```json
-   {
-     "flow_enabled": true,
-     "flow_protocol": "netflow_v9",
-     "flow_port": 2055,
-     "flow_node_ip": "YOUR_PFSENSE_WAN_IP"
-   }
-   ```
+### 2. Configure NetFlow export
 
-4. **Restart ftagent:**
-   ```sh
-   sudo systemctl restart ftagent
-   ```
+Go to **Services > softflowd** and set:
 
-5. **Verify flows are arriving:**
-   ```sh
-   sudo journalctl -u ftagent -f | grep flow
-   ```
+| Setting | Value |
+|---------|-------|
+| Interface | `WAN` |
+| Host | IP of your ftagent Linux host |
+| Port | `2055` |
+| NetFlow Version | `9` |
 
-#### OPNsense
+Enable and save.
 
-OPNsense has **built-in NetFlow support** (no packages needed):
+### 3. Configure ftagent
 
-1. Go to **Reporting > NetFlow**
-2. Check **Enable NetFlow capture**
-3. Set **Listening Interfaces** to `WAN`
-4. Under **Destinations**, add:
-   - IP: your ftagent host
-   - Port: `2055`
-5. Click **Apply**
+On your Linux host, install ftagent and add the flow config:
 
-Then configure ftagent the same way as step 3 above.
+```sh
+pip install ftagent
+```
 
-## What you get
+Add to `/etc/ftagent/config.json`:
 
-- **Real-time DDoS detection** from your firewall's traffic perspective
-- **7+ attack types**: UDP flood, SYN flood, ICMP flood, DNS amplification, NTP amplification, memcached, multi-vector
-- **Automated alerting**: Discord, Slack, email, webhook, PagerDuty
-- **BGP FlowSpec / RTBH automation**: auto-mitigate at the network edge
-- **Incident history**: full timeline of every attack with traffic graphs
-- **Per-IP baselines**: learns your normal traffic and detects deviations
+```json
+{
+  "flow_enabled": true,
+  "flow_protocol": "netflow_v9",
+  "flow_port": 2055,
+  "flow_node_ip": "YOUR_PFSENSE_WAN_IP"
+}
+```
 
-## What's different from local install
+```sh
+sudo systemctl restart ftagent
+```
 
-| Feature | Local ftagent | NetFlow from firewall |
-|---------|:---:|:---:|
+### 4. Verify
+
+```sh
+sudo journalctl -u ftagent -f | grep flow
+```
+
+You should see flow records arriving within 60 seconds.
+
+## OPNsense Setup
+
+OPNsense has built-in NetFlow support. No packages needed.
+
+### 1. Enable NetFlow
+
+Go to **Reporting > NetFlow** and configure:
+
+| Setting | Value |
+|---------|-------|
+| Enable | Checked |
+| Listening Interfaces | `WAN` |
+| Destination IP | Your ftagent host |
+| Destination Port | `2055` |
+
+Click **Apply**.
+
+### 2. Configure ftagent
+
+Same as pfSense step 3 above.
+
+## What You Get
+
+| | |
+|---|---|
+| **Attack Detection** | UDP flood, SYN flood, ICMP flood, DNS/NTP/memcached amplification, multi-vector |
+| **Alerting** | Discord, Slack, email, webhook, PagerDuty |
+| **Mitigation** | BGP FlowSpec and RTBH automation |
+| **Baselines** | Per-IP traffic learning with automatic threshold adjustment |
+| **Dashboard** | Full incident timeline, traffic graphs, forensic detail |
+| **Multi-node** | Monitor multiple firewalls from one dashboard |
+
+## NetFlow vs Local Install
+
+| | Local ftagent | NetFlow from firewall |
+|---|:---:|:---:|
 | Attack detection | Yes | Yes |
 | Detection speed | < 1 second | 15-60 seconds |
 | PCAP evidence | Yes | No |
 | L7 classification | Full | Limited |
 | BGP FlowSpec/RTBH | Yes | Yes |
 | Alerting | Yes | Yes |
-| Multi-node dashboard | Yes | Yes |
-| CPU overhead on firewall | N/A | Minimal |
+| CPU on firewall | N/A | Minimal |
 
-For most DDoS attacks (which are volumetric and last minutes to hours), the 15-60 second detection latency from NetFlow is more than fast enough. If you need sub-second detection, install ftagent directly on the server being protected.
+For most DDoS attacks, the 15-60 second detection latency from NetFlow is fast enough. Volumetric attacks last minutes to hours. If you need sub-second detection, install ftagent directly on the server.
 
-## Supported platforms
+## Supported Platforms
 
-| Platform | Version | NetFlow method |
-|----------|---------|---------------|
+| Platform | Version | Method |
+|----------|---------|--------|
 | pfSense CE | 2.7+ | softflowd package |
 | pfSense Plus | 23.09+ | softflowd package |
 | OPNsense | 24.1+ | Built-in NetFlow |
-| FreeBSD | 13+ | softflowd (pkg install) |
+| FreeBSD | 13+ | softflowd via pkg |
 
-## Supported flow protocols
+## Flow Protocols
 
-- NetFlow v5 (Cisco legacy, fixed format)
-- NetFlow v9 (recommended, template-based)
-- IPFIX / NetFlow v10 (RFC 7011)
-- sFlow v5 (if your switch supports it)
-
-## Requirements
-
-- A pfSense or OPNsense firewall
-- A Linux host (any distro) to run ftagent
-- Network connectivity between the firewall and the ftagent host on UDP port 2055
-- A free [Flowtriq account](https://flowtriq.com/signup)
+| Protocol | Port | Notes |
+|----------|------|-------|
+| NetFlow v9 | 2055 | Recommended. Template-based. |
+| NetFlow v5 | 2055 | Cisco legacy. Fixed format. |
+| IPFIX | 4739 | NetFlow v10. RFC 7011. |
+| sFlow v5 | 6343 | If your switch supports it. |
 
 ## Troubleshooting
 
-**No flows arriving at ftagent:**
+<details>
+<summary><b>No flows arriving at ftagent</b></summary>
+
 ```sh
-# Check ftagent is listening
+# Is ftagent listening?
 sudo ss -ulnp | grep 2055
 
-# Check firewall rules aren't blocking UDP 2055
-# On the ftagent host:
+# Are packets arriving?
 sudo tcpdump -i any udp port 2055 -c 5
+
+# Check ftagent logs
+sudo journalctl -u ftagent --no-pager -n 20
 ```
 
-**softflowd not exporting on pfSense:**
+</details>
+
+<details>
+<summary><b>softflowd not exporting on pfSense</b></summary>
+
 ```sh
-# Check softflowd is running
+# Is softflowd running?
 ps aux | grep softflowd
 
-# Manual test export
+# Manual test
 softflowd -i em0 -n FTAGENT_IP:2055 -v 9 -d
 ```
 
-**OPNsense NetFlow not working:**
-- Verify the WAN interface is selected under Reporting > NetFlow
-- Check that the destination IP and port are correct
-- Ensure no firewall rules block outbound UDP 2055 from the OPNsense box itself
+</details>
+
+<details>
+<summary><b>OPNsense NetFlow not working</b></summary>
+
+- Verify WAN is selected under Reporting > NetFlow
+- Check destination IP and port are correct
+- Ensure no firewall rules block outbound UDP 2055
+
+</details>
+
+## Requirements
+
+- pfSense 2.7+ or OPNsense 24.1+
+- A Linux host (any distro) running [ftagent](https://github.com/Flowtriq/ftagent)
+- UDP 2055 open between firewall and ftagent host
+- Free [Flowtriq account](https://flowtriq.com/signup)
 
 ## Links
 
@@ -176,4 +228,4 @@ softflowd -i em0 -n FTAGENT_IP:2055 -v 9 -d
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).
