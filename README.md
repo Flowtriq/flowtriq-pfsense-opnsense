@@ -18,6 +18,10 @@
   <a href="https://discord.gg/SsTWMYuyGG"><img src="https://img.shields.io/badge/discord-join-5865F2?style=flat-square" alt="Discord"></a>
 </p>
 
+<p align="center">
+  <b><a href="https://flowtriq.com/integrations/pfsense">Integration Guide</a></b> | <b><a href="https://flowtriq.com/docs">Documentation</a></b> | <b><a href="https://flowtriq.com/signup">Sign Up</a></b>
+</p>
+
 ---
 
 <p align="center">
@@ -226,6 +230,14 @@ softflowd -i em0 -n FTAGENT_IP:2055 -v 9 -d
 - [Documentation](https://flowtriq.com/docs)
 - [Discord](https://discord.gg/SsTWMYuyGG)
 
+## Get Started
+
+Start your free 14-day trial at [flowtriq.com/signup](https://flowtriq.com/signup).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+---
+
+Built by [Flowtriq](https://flowtriq.com) - Real-time DDoS detection and mitigation.
