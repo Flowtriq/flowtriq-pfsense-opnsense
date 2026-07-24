@@ -85,6 +85,10 @@ Enable and save.
 On your Linux host, install ftagent and add the flow config:
 
 ```sh
+# Recommended: one-line install
+curl -sSL https://flowtriq.com/install.sh | sudo bash
+
+# Or install manually via pip
 pip install ftagent
 ```
 
